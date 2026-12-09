@@ -1,0 +1,15 @@
+name: Verify Cloudflare D1 Database
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute social-growth-manager-db --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
