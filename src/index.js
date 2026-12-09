@@ -196,7 +196,8 @@ export default {
     if (url.pathname.startsWith("/api/auth/")) {
       try {
         return await handleAuth(request, env, url);
-      } catch {
+      } catch (error) {
+        console.error("Authentication error:", error);
         return json({ success: false, error: "Authentication service error" }, 500);
       }
     }
