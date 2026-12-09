@@ -202,6 +202,87 @@ export default {
       }
     }
 
+
+    // SOCIAL_GROWTH_ADMIN_API
+    if (url.pathname.startsWith("/api/admin/")) {
+      if (request.method !== "GET" && request.method !== "POST") {
+        return json({ success: false, error: "Method not allowed" }, 405);
+      }
+
+      const admin = await requireUser(request, env);
+      if (!admin) {
+        return json({ success: false, error: "Not authenticated" }, 401);
+      }
+
+      if (admin.role !== "admin") {
+        return json({ success: false, error: "Administrator access required" }, 403);
+      }
+
+      if (url.pathname === "/api/admin/overview" && request.method === "GET") {
+        const [users, active, suspended, subscriptions, payments, connections] =
+          await Promise.all([
+            env.DB.prepare("SELECT COUNT(*) AS total FROM users").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE status = 'active'").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE status = 'suspended'").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM subscriptions").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM payments").first(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM social_connections").first()
+          ]);
+
+        return json({
+          success: true,
+          overview: {
+            users: users.total,
+            activeUsers: active.total,
+            suspendedUsers: suspended.total,
+            subscriptions: subscriptions.total,
+            payments: payments.total,
+            socialConnections: connections.total
+          }
+        });
+      }
+
+      if (url.pathname === "/api/admin/users" && request.method === "GET") {
+        const result = await env.DB.prepare(
+          "SELECT id, name, email, role, status, created_at FROM users ORDER BY created_at DESC LIMIT 200"
+        ).all();
+
+        return json({ success: true, users: result.results || [] });
+      }
+
+      if (url.pathname === "/api/admin/user-status" && request.method === "POST") {
+        let body;
+        try {
+          body = await request.json();
+        } catch {
+          return json({ success: false, error: "Invalid JSON" }, 400);
+        }
+
+        const userId = String(body.userId || "");
+        const status = String(body.status || "");
+
+        if (!userId || !["active", "suspended"].includes(status)) {
+          return json({ success: false, error: "Invalid user or status" }, 400);
+        }
+
+        if (userId === admin.id) {
+          return json({ success: false, error: "You cannot suspend your own account" }, 400);
+        }
+
+        const result = await env.DB.prepare(
+          "UPDATE users SET status = ? WHERE id = ? AND role != 'admin'"
+        ).bind(status, userId).run();
+
+        if (!result.meta || result.meta.changes === 0) {
+          return json({ success: false, error: "User not found or cannot be modified" }, 404);
+        }
+
+        return json({ success: true, message: "User status updated" });
+      }
+
+      return json({ success: false, error: "Admin endpoint not found" }, 404);
+    }
+
     return env.ASSETS.fetch(request);
   }
 };

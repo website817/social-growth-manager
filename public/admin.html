@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard | Social Growth Manager Pro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08111f;color:#edf3ff;font-family:Arial,sans-serif}
+header{background:#111e33;padding:20px;display:flex;justify-content:space-between}
+main{max-width:1100px;margin:30px auto;padding:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:15px}
+.card{background:#14243b;padding:20px;border-radius:12px;margin-bottom:18px}
+.metric{font-size:30px;font-weight:bold;color:#75b5ff}
+button{padding:9px 13px;border:0;border-radius:7px;background:#2479ee;color:white;cursor:pointer}
+table{width:100%;border-collapse:collapse;min-width:650px}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #344966}
+.table-wrap{overflow-x:auto}
+small{color:#a8b7cc}
+</style>
+</head>
+<body>
+<header><strong>SOCIAL GROWTH MANAGER PRO — ADMIN</strong><button id="logout">Logout</button></header>
+<main>
+<h1>Administration</h1>
+<p id="message">Checking administrator access...</p>
+<div class="grid" id="metrics"></div>
+<section class="card">
+<h2>User Management</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+<tbody id="users"></tbody>
+</table>
+</div>
+</section>
+<p><small>Payments and social publishing controls are not enabled yet.</small></p>
+</main>
+<script>
+const api=async(path,options={})=>{
+ const r=await fetch(path,{credentials:"same-origin",...options,
+ headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ return r.json();
+};
+
+async function load(){
+ try{
+  const me=await api("/api/auth/me");
+  if(!me.success || !me.user){location.href="/";return;}
+  if(me.user.role!=="admin"){
+   document.getElementById("message").textContent="Access denied. This account is not an administrator.";
+   return;
+  }
+  document.getElementById("message").textContent="Administrator: "+me.user.email;
+  const data=await api("/api/admin/overview");
+  if(!data.success)throw Error(data.error||"Unable to load overview");
+  const labels={
+   "Total Users":data.overview.users,
+   "Active Users":data.overview.activeUsers,
+   "Suspended Users":data.overview.suspendedUsers,
+   "Subscriptions":data.overview.subscriptions,
+   "Payments":data.overview.payments,
+   "Social Connections":data.overview.socialConnections
+  };
+  const metrics=document.getElementById("metrics");
+  Object.entries(labels).forEach(([label,value])=>{
+   const card=document.createElement("div");card.className="card";
+   const title=document.createElement("p");title.textContent=label;
+   const number=document.createElement("div");number.className="metric";number.textContent=value;
+   card.append(title,number);metrics.append(card);
+  });
+  const result=await api("/api/admin/users");
+  if(!result.success)throw Error(result.error||"Unable to load users");
+  const body=document.getElementById("users");
+  result.users.forEach(user=>{
+   const row=document.createElement("tr");
+   [user.name,user.email,user.role,user.status].forEach(value=>{
+    const cell=document.createElement("td");cell.textContent=value||"";row.append(cell);
+   });
+   const cell=document.createElement("td");
+   if(user.role!=="admin"){
+    const button=document.createElement("button");
+    button.textContent=user.status==="active"?"Suspend":"Activate";
+    button.onclick=async()=>{
+     const status=user.status==="active"?"suspended":"active";
+     if(!confirm("Change this account to "+status+"?"))return;
+     const update=await api("/api/admin/user-status",{method:"POST",body:JSON.stringify({userId:user.id,status})});
+     alert(update.message||update.error);
+     if(update.success)location.reload();
+    };
+    cell.append(button);
+   }else{cell.textContent="Protected admin";}
+   row.append(cell);body.append(row);
+  });
+ }catch(e){
+  document.getElementById("message").textContent="Dashboard error: "+e.message;
+ }
+}
+document.getElementById("logout").onclick=async()=>{
+ await api("/api/auth/logout",{method:"POST",body:"{}"});location.href="/";
+};
+load();
+</script>
+</body>
+</html>
