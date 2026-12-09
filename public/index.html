@@ -146,6 +146,15 @@ footer {
     }
 }
 </style>
+<style>
+#authModal{display:none;position:fixed;inset:0;background:#000b;z-index:9999;align-items:center;justify-content:center;padding:20px}
+.auth-box{background:#101a2c;border:1px solid #263957;border-radius:16px;padding:28px;width:100%;max-width:420px;color:white}
+.auth-box input{width:100%;padding:13px;margin:9px 0 15px;border-radius:8px;border:1px solid #344765;background:#07101e;color:white;box-sizing:border-box}
+.auth-box button{width:100%;margin:8px 0;padding:13px}
+.auth-switch{background:transparent!important;border:1px solid #36d6ff!important;color:#36d6ff}
+.auth-close{float:right;background:transparent!important;width:auto!important;padding:4px!important}
+#authMessage{color:#36d6ff;line-height:1.5}
+</style>
 </head>
 
 <body>
@@ -263,11 +272,59 @@ footer {
     <p>All Rights Reserved.</p>
 </footer>
 
+
+<div id="authModal">
+<div class="auth-box">
+<button class="auth-close" type="button" onclick="closeAuth()">✕</button>
+<h2 id="authTitle">Create your account</h2>
+<p id="selectedPlanText">Selected plan: Free</p>
+<form id="authForm">
+<div id="nameField"><label>Full name</label><input name="name" minlength="2" maxlength="80" autocomplete="name" required></div>
+<label>Email address</label><input name="email" type="email" maxlength="254" autocomplete="email" required>
+<label>Password</label><input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+<button type="submit" id="authSubmit">Create Account</button>
+</form>
+<p id="authMessage" role="status"></p>
+<button type="button" class="auth-switch" id="authSwitch" onclick="toggleAuth()">Already have an account? Login</button>
+</div>
+</div>
 <script>
-function choosePlan(plan) {
-    alert("You selected the " + plan +
-    " plan. Registration and payment will be available soon.");
+let selectedPlan='Free', authMode='register';
+function choosePlan(plan){selectedPlan=plan;authMode='register';updateAuthForm();document.getElementById('authModal').style.display='flex';}
+function closeAuth(){document.getElementById('authModal').style.display='none';}
+function toggleAuth(){authMode=authMode==='register'?'login':'register';updateAuthForm();}
+function updateAuthForm(){
+const registering=authMode==='register';
+document.getElementById('authTitle').textContent=registering?'Create your account':'Welcome back';
+document.getElementById('selectedPlanText').textContent=registering?'Selected plan: '+selectedPlan:'Login to your account';
+document.getElementById('nameField').style.display=registering?'block':'none';
+document.querySelector('[name="name"]').required=registering;
+document.querySelector('[name="password"]').autocomplete=registering?'new-password':'current-password';
+document.getElementById('authSubmit').textContent=registering?'Create Account':'Login';
+document.getElementById('authSwitch').textContent=registering?'Already have an account? Login':'Need an account? Register';
+document.getElementById('authMessage').textContent='';
+document.getElementById('authForm').reset();
+document.getElementById('authForm').style.display='block';
+document.getElementById('authSwitch').style.display='block';
 }
+document.getElementById('authForm').addEventListener('submit',async function(event){
+event.preventDefault();
+const form=new FormData(event.target);
+const payload={email:form.get('email'),password:form.get('password')};
+if(authMode==='register')payload.name=form.get('name');
+const button=document.getElementById('authSubmit'),message=document.getElementById('authMessage');
+button.disabled=true;message.textContent='Please wait...';
+try{
+const response=await fetch('/api/auth/'+authMode,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+const result=await response.json();
+if(!response.ok||!result.success)throw new Error(result.error||'Request failed.');
+message.textContent=result.message+'. Your account is ready.';
+document.getElementById('authForm').style.display='none';
+document.getElementById('authSwitch').style.display='none';
+setTimeout(()=>location.reload(),1500);
+}catch(error){message.textContent=error.message||'Unable to connect.';}
+finally{button.disabled=false;}
+});
 </script>
 
 </body>
