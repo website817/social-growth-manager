@@ -5,3 +5,8 @@ compatibility_date = "2026-12-09"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "social-growth-manager-db"
+database_id = "9a6b21d7-7136-4cef-8f8f-2db3c4bc8d43"
