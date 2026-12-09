@@ -1,6 +1,6 @@
 const COOKIE_NAME = "__Host-sgm_session";
 const SESSION_DAYS = 7;
-const ITERATIONS = 310000;
+const ITERATIONS = 100000;
 
 function json(data, status = 200, headers = {}) {
   return Response.json(data, { status, headers });
