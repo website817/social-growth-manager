@@ -198,7 +198,7 @@ export default {
         return await handleAuth(request, env, url);
       } catch (error) {
         console.error("Authentication error:", error);
-        return json({ success: false, error: "Authentication service error" }, 500);
+        return json({ success: false, error: "Authentication service error", details: String(error?.message || error) }, 500);
       }
     }
 
